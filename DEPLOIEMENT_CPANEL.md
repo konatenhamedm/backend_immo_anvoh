@@ -99,7 +99,7 @@ Dans le `.env` de l'API, puis **Restart** de l'application Python :
 CORS_ALLOWED_ORIGINS=https://frontthiebbro.maisonhautecouturerogerblon.com
 FRONTEND_URL=https://frontthiebbro.maisonhautecouturerogerblon.com
 ```
-(adresse exacte, avec `https://`, sans `/` final). Dans Google Cloud (identifiants OAuth « Web »), ajouter l'adresse du site aux **origines JavaScript autorisées** : sans cela, le bouton « Continuer avec Google » est refusé.
+(adresse exacte, avec `https://`, sans `/` final). Dans Google Cloud (identifiants OAuth « Web »), ajouter l'adresse du site aux **origines JavaScript autorisées** : sans cela, le bouton « Continuer avec Google » est refusé. Procédure détaillée : `CONNEXION_GOOGLE.md`.
 
 ## 8bis. Désactiver Tiger Protect pour l'API (o2switch)
 Tiger Protect est l'anti-robots d'o2switch. Devant une API appelée depuis un autre site, il répond aux navigateurs par une redirection **307** (avec un cookie `o2s-chl`) **sans en-têtes CORS** : le navigateur affiche « Connexion au service impossible » et, dans l'onglet Network, « CORS Missing Allow Origin » avec le statut 307 et l'en-tête `tiger-protect-security`. `curl` n'est pas touché, ce qui rend le problème trompeur.
