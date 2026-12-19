@@ -101,6 +101,14 @@ FRONTEND_URL=https://frontthiebbro.maisonhautecouturerogerblon.com
 ```
 (adresse exacte, avec `https://`, sans `/` final). Dans Google Cloud (identifiants OAuth « Web »), ajouter l'adresse du site aux **origines JavaScript autorisées** : sans cela, le bouton « Continuer avec Google » est refusé.
 
+## 8bis. Désactiver Tiger Protect pour l'API (o2switch)
+Tiger Protect est l'anti-robots d'o2switch. Devant une API appelée depuis un autre site, il répond aux navigateurs par une redirection **307** (avec un cookie `o2s-chl`) **sans en-têtes CORS** : le navigateur affiche « Connexion au service impossible » et, dans l'onglet Network, « CORS Missing Allow Origin » avec le statut 307 et l'en-tête `tiger-protect-security`. `curl` n'est pas touché, ce qui rend le problème trompeur.
+cPanel > **Tiger Protect** : désactiver la protection (ou la passer au niveau le plus bas) **pour le domaine de l'API**. Laisser la protection active pour le domaine du site si vous le souhaitez. Vérifier : la commande ci-dessous ne doit plus afficher `307` ni `tiger-protect-security` :
+```bash
+curl -s -o /dev/null -D - -X POST https://API/api/v1/auth/login/ -A "Mozilla/5.0 Firefox/150.0" -H "Content-Type: application/json" -d '{}' | grep -iE "^HTTP|tiger"
+```
+(attendu : `HTTP/2 400` ou `401`, pas de ligne `tiger`).
+
 ## 9. Mettre à jour plus tard (API)
 ```bash
 source …/activate && cd ~/thiebbro_api
@@ -116,6 +124,7 @@ git pull && bash scripts/deploy_o2switch.sh
 | `Incorrect string value … column` au chargement des données | Base en latin1/utf8 ancien : appliquer l'étape 1.3 (collation `utf8mb4_unicode_ci`), vider les tables, relancer `migrate` |
 | `PostgreSQL 14 or later is required` | Le `.env` pointe vers la base PostgreSQL 9.6 du serveur : utiliser MariaDB (étape 1) |
 | `Permission denied: 'gcc'` à l'installation | Normal sur mutualisé : le projet utilise PyMySQL (pur Python), lancer `bash scripts/deploy_o2switch.sh` qui installe `requirements-mysql.txt` |
+| « Connexion au service impossible » ; Network : `CORS Missing Allow Origin`, statut **307**, en-tête `tiger-protect-security` | Tiger Protect d'o2switch intercepte les appels du navigateur : étape 8bis |
 | Le site public reçoit des erreurs CORS | `CORS_ALLOWED_ORIGINS` : adresse exacte avec `https://`, sans `/` final |
 | Connexion à `/admin/` refusée (CSRF) | `CSRF_TRUSTED_ORIGINS=https://api.thiebbro.ci` |
 | Images/PDF en 404 | `MEDIA_ROOT` hors de la racine web, ou fichiers non copiés (relancer `load_demo_data`) |
