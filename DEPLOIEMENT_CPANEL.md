@@ -1,7 +1,7 @@
 # Déployer THIEBBRO IMMO sur un serveur cPanel (API + site)
 
 Ce manuel décrit le déploiement complet sur un hébergement mutualisé cPanel (testé sur o2switch) :
-**partie A : l'API Django** (cPanel « Setup Python App »), **partie B : le site** (cPanel « Setup Node.js App »). Compter 1 heure la première fois. Les intitulés des menus cPanel peuvent légèrement varier.
+**partie A : l'API Django** (cPanel « Setup Python App »), **partie B : le site** (fichiers statiques). Compter 1 heure la première fois. Les intitulés des menus cPanel peuvent légèrement varier.
 
 ## Valeurs à adapter (exemple : celles utilisées pour le premier déploiement)
 | Variable | Exemple | Votre valeur |
@@ -125,62 +125,50 @@ git pull && bash scripts/deploy_o2switch.sh
 
 # PARTIE B : le site (frontend)
 
-Le site est une application Node (rendu serveur). Il est livré **déjà compilé** dans l'archive `thiebbro-front.zip` (dossier `release/` du projet `thiebbro-web`) : aucun outil de compilation n'est nécessaire sur le serveur.
+Le site est livré en **fichiers statiques** : on le compile sur son ordinateur, on dépose le résultat dans le dossier du sous-domaine, c'est tout. Aucun Node, aucun `npm install`, aucune application à démarrer sur le serveur.
 
-## B1. Compiler (sur votre ordinateur, si l'adresse de l'API change)
-Les adresses de production sont déjà dans `thiebbro-web/.env.production` :
+## B1. Compiler (sur votre ordinateur)
+Les adresses de production sont dans `thiebbro-web/.env.production` :
 ```
 VITE_API_URL=https://thiebbro.maisonhautecouturerogerblon.com/api/v1
 VITE_SITE_URL=https://frontthiebbro.maisonhautecouturerogerblon.com
 ```
-Pour un autre serveur : modifier ces deux lignes, puis :
+Pour un autre serveur : modifier ces deux lignes (et, dans `.env`, `VITE_WHATSAPP_NUMBER`, `VITE_CONTACT_PHONE`, `VITE_GOOGLE_CLIENT_ID`, `VITE_COMPANY_*`), puis :
 ```bash
 cd thiebbro-web
-npm install
-npm run build
-mkdir -p release && rm -f release/thiebbro-front.zip && zip -qr release/thiebbro-front.zip dist server.mjs app.cjs package.json package-lock.json
+npm install          # la première fois seulement
+npm run build:cpanel
 ```
-Les adresses sont **intégrées au code au moment de la compilation** : changer d'adresse oblige à recompiler. Compléter aussi dans `.env` (ou `.env.production`) avant de compiler : `VITE_WHATSAPP_NUMBER`, `VITE_CONTACT_PHONE`, `VITE_GOOGLE_CLIENT_ID` (même valeur que `GOOGLE_CLIENT_ID` de l'API) et les `VITE_COMPANY_*` des mentions légales.
+Résultat : le dossier **`release/site/`** et son archive **`release/thiebbro-site.zip`**. Les adresses sont intégrées au code à la compilation : changer d'adresse oblige à recompiler.
 
-## B2. Créer le sous-domaine du site
-cPanel > **Domaines** > créer `frontthiebbro.maisonhautecouturerogerblon.com` (la racine de document peut rester par défaut) ; AutoSSL délivre le certificat HTTPS en quelques minutes.
+## B2. Créer le sous-domaine
+cPanel > **Domaines** > créer `frontthiebbro.maisonhautecouturerogerblon.com`. Notez sa **racine de document** (par défaut `/home/CPUSER/frontthiebbro.maisonhautecouturerogerblon.com`). AutoSSL délivre le certificat HTTPS en quelques minutes.
 
-## B3. Envoyer le site
-1. cPanel > **Gestionnaire de fichiers** : créer le dossier `/home/CPUSER/thiebbro_front` (hors de la racine web).
-2. Y téléverser `thiebbro-front.zip`, clic droit > **Extract**. On doit voir `dist/`, `server.mjs`, `app.cjs`, `package.json`, `package-lock.json`.
+## B3. Déposer le site
+1. cPanel > **Gestionnaire de fichiers** > ouvrir la racine de document du sous-domaine. Supprimer ce qui s'y trouve s'il y a des fichiers par défaut (`index.html`, `cgi-bin`…).
+2. Cocher *Afficher les fichiers cachés* (Paramètres, en haut à droite) : le fichier `.htaccess` est caché.
+3. Téléverser `thiebbro-site.zip` dans ce dossier, clic droit > **Extract**, puis supprimer le zip.
+4. Vérifier qu'on voit directement `index.html`, `assets/`, `.htaccess`, `robots.txt`… (pas un sous-dossier `site/`).
 
-## B4. Créer l'application Node.js
-cPanel > **Setup Node.js App** > *Create Application* :
-| Champ | Valeur |
-|---|---|
-| Node.js version | la plus récente proposée, **20 minimum** |
-| Application mode | Production |
-| Application root | `thiebbro_front` |
-| Application URL | `frontthiebbro.maisonhautecouturerogerblon.com` |
-| Application startup file | `app.cjs` |
+C'est terminé : ouvrir `https://frontthiebbro.maisonhautecouturerogerblon.com/`.
 
-*Create*, puis copier la commande `source /home/CPUSER/nodevenv/thiebbro_front/…/bin/activate && cd /home/CPUSER/thiebbro_front` affichée en haut de la page.
+> Si vous aviez déployé l'ancienne version Node (*Setup Node.js App*), supprimez cette application et le dossier `thiebbro_front`, sinon elle prend l'adresse du sous-domaine.
 
-## B5. Installer les dépendances et démarrer
-Dans le **Terminal** cPanel :
-```bash
-source /home/CPUSER/nodevenv/thiebbro_front/20/bin/activate && cd /home/CPUSER/thiebbro_front   # la commande copiée à l'étape B4
-npm install --omit=dev
-```
-(`--omit=dev` évite d'installer les outils de test, inutiles et très lourds.) Puis, dans *Setup Node.js App*, bouton **Restart**.
+## B4. Mettre à jour plus tard
+Refaire `npm run build:cpanel`, téléverser le nouveau zip dans le même dossier, **Extract** en écrasant les fichiers. Les visiteurs voient la nouvelle version au rechargement (le site installe un service worker : un premier rechargement peut encore montrer l'ancienne version).
 
-**Vérifier :** `https://frontthiebbro.maisonhautecouturerogerblon.com/` affiche l'accueil, `/robots.txt` et `/sitemap.xml` répondent, et la connexion avec un compte de démonstration fonctionne (sinon : étape A8, CORS).
+## B5. Limites de cette méthode
+- Le `sitemap.xml` ne liste que les **pages fixes** (accueil, biens, investir…), pas chaque fiche de bien ou de programme : sans serveur, il ne peut pas être régénéré à chaque nouvelle annonce.
+- Les pages sont affichées par le navigateur : les aperçus de partage (WhatsApp, Facebook) d'une fiche de bien montrent les informations générales du site et non celles du bien.
+- Besoin de ces deux points ? Le site peut aussi tourner en mode serveur Node (rendu serveur) : voir l'historique Git de ce document (commit `bee7ed7`) pour la procédure *Setup Node.js App*.
 
-## B6. Mettre à jour le site plus tard
-Recompiler et refaire l'archive (B1), puis téléverser et extraire par-dessus l'ancienne (remplacer), **Restart**. Pas besoin de refaire `npm install` si `package.json` n'a pas changé.
-
-## B7. Problèmes courants (site)
+## B6. Problèmes courants (site)
 | Symptôme | Piste |
 |---|---|
-| Erreur 503 / page d'erreur Passenger | Journal dans le dossier de l'application ; vérifier la version de Node (20+), que `npm install --omit=dev` s'est bien terminé, que le fichier de démarrage est `app.cjs` |
-| Le site s'affiche mais les listes sont vides / erreurs réseau | L'adresse de l'API compilée est fausse (`VITE_API_URL`) : corriger, recompiler. Ou CORS non autorisé côté API (A8) |
+| Page d'accueil OK mais 404 en actualisant `/connexion` ou `/biens` | `.htaccess` absent (fichier caché non copié) : réextraire le zip avec l'affichage des fichiers cachés |
+| Listes vides / « Connexion au service impossible » | Adresse de l'API compilée fausse (`VITE_API_URL`), ou CORS non autorisé côté API (A8) : vérifier avec `curl -i -X OPTIONS https://API/api/v1/auth/login/ -H "Origin: https://SITE" -H "Access-Control-Request-Method: POST"` : la réponse doit contenir `access-control-allow-origin` |
 | « Continuer avec Google » refusé | Origine du site absente de Google Cloud ou `VITE_GOOGLE_CLIENT_ID` vide à la compilation |
-| Ancien contenu après une mise à jour | Vider le cache du navigateur (le site installe un service worker) ; *Restart* de l'application |
+| Ancien contenu après une mise à jour | Recharger deux fois, ou vider le cache du site (service worker) |
 
 ## Points de vigilance
 - **Sauvegardes** : activer les sauvegardes cPanel et exporter régulièrement la base (cPanel > phpMyAdmin > Exporter, ou `mysqldump`) ; sauvegarder `media/`.
